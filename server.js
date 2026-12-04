@@ -1,0 +1,295 @@
+
+// Import required packages
+const express = require('express');
+const sqlite3 = require('sqlite3').verbose();
+const path = require('path');
+const session = require('express-session');
+
+// Create Express application
+const app = express();
+
+// Set the server port
+const PORT = 3000;
+
+// Middleware to read form data and JSON
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+
+// Configure session management
+app.use(session({
+    secret: process.env.SESSION_SECRET || 'temporary-development-secret-change-this',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        httpOnly: true,
+        secure: false,
+        sameSite: 'lax',
+        maxAge: 30 * 60 * 1000
+    }
+}));
+
+// Serve frontend files from the frontend folder
+app.use(express.static(path.join(__dirname, 'frontend')));
+
+// Connect to SQLite database
+const dbPath = path.join(__dirname, 'database', 'blog.db');
+
+const db = new sqlite3.Database(dbPath, (err) => {
+    if (err) {
+        console.error('Database connection error:', err.message);
+    } else {
+        console.log('Connected to blog database!');
+    }
+});
+
+// Enable foreign key relationships
+db.run('PRAGMA foreign_keys = ON');
+
+// Homepage route/register page
+app.get('/', (req, res) => {
+    res.redirect('/register.html');
+});
+
+// Test database route
+app.get('/test-db', (req, res) => {
+    db.all(
+        "SELECT name FROM sqlite_master WHERE type='table'",
+        [],
+        (err, tables) => {
+            if (err) {
+                return res.status(500).send('Database error');
+            }
+
+            res.json(tables);
+        }
+    );
+});
+
+const bcrypt = require('bcrypt');
+
+// USER REGISTRATION ROUTE
+app.post('/register', async (req, res) => {
+
+    const { username, email, password } = req.body;
+
+    // Check that all fields have been entered
+    if (!username || !email || !password) {
+        return res.status(400).send('All fields are required.');
+    }
+
+    // Remove unnecessary spaces
+    const cleanUsername = username.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    // Validate username
+    if (cleanUsername.length < 3 || cleanUsername.length > 30) {
+        return res.status(400).send('Username must be between 3 and 30 characters.');
+    }
+
+    // Validate email format
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(cleanEmail)) {
+        return res.status(400).send('Please enter a valid email address.');
+    }
+
+    // Validate password
+    if (password.length < 8) {
+        return res.status(400).send('Password must contain at least 8 characters.');
+    }
+
+    try {
+
+        // Hash password using bcrypt
+        const hashedPassword = await bcrypt.hash(password, 12);
+
+        // Insert user into the database
+        db.run(
+            `INSERT INTO Users (username, email, password_hash)
+             VALUES (?, ?, ?)`,
+            [cleanUsername, cleanEmail, hashedPassword],
+            function (err) {
+
+                if (err) {
+
+                    if (err.message.includes('UNIQUE constraint failed')) {
+                        return res.status(409).send(
+                            'Username or email is already registered.'
+                        );
+                    }
+
+                    console.error(err.message);
+                    return res.status(500).send('Registration failed.');
+                }
+
+                // Record successful registration in SecurityLogs
+                db.run(
+                    `INSERT INTO SecurityLogs
+                     (user_id, event_type, details)
+                     VALUES (?, ?, ?)`,
+                    [this.lastID, 'REGISTRATION', 'New user registered']
+                );
+
+                res.send(`
+                    <h1>Registration Successful!</h1>
+                    <p>Your account has been created.</p>
+                    <a href="/login.html">Go to Login</a>
+                `);
+            }
+        );
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).send('An unexpected error occurred.');
+    }
+
+});
+
+// USER LOGIN ROUTE
+app.post('/login', async (req, res) => {
+
+    const { username, password } = req.body;
+
+    // Check that both fields have been entered
+    if (!username || !password) {
+        return res.status(400).send('Username and password are required.');
+    }
+
+    // Clean username/email input
+    const loginInput = username.trim();
+
+    // Find user by username OR email
+    db.get(
+        `SELECT user_id, username, email, password_hash
+         FROM Users
+         WHERE username = ? COLLATE NOCASE
+         OR email = ? COLLATE NOCASE`,
+        [loginInput, loginInput],
+        async (err, user) => {
+
+            if (err) {
+                console.error(err.message);
+                return res.status(500).send('Login failed.');
+            }
+
+            // Check whether user exists
+            if (!user) {
+                return res.status(401).send('Invalid username/email or password.');
+            }
+
+            try {
+
+                // Compare entered password with stored hash
+                const passwordMatch = await bcrypt.compare(
+                    password,
+                    user.password_hash
+                );
+
+                // Reject incorrect password
+                if (!passwordMatch) {
+                    return res.status(401).send(
+                        'Invalid username/email or password.'
+                    );
+                }
+
+                // Record successful login
+                db.run(
+                    `INSERT INTO SecurityLogs
+                     (user_id, event_type, details)
+                     VALUES (?, ?, ?)`,
+                    [user.user_id, 'LOGIN', 'Successful login']
+                );
+
+                // Create user session
+                req.session.userId = user.user_id;
+                req.session.username = user.username;
+
+                // Login successful
+                req.session.save((err) => {
+
+                if (err) {
+                     return res.status(500).send('Unable to create login session.');
+                    }
+
+                    res.redirect('/dashboard.html');
+
+                });
+
+            } catch (error) {
+                console.error(error);
+                res.status(500).send('An unexpected error occurred.');
+            }
+        }
+    );
+
+});
+
+// CHECK LOGIN SESSION
+app.get('/check-session', (req, res) => {
+
+    if (req.session.userId) {
+        res.send(`
+            <h1>Session Active</h1>
+            <p>Logged in as: ${req.session.username}</p>
+        `);
+    } else {
+        res.status(401).send('You are not logged in.');
+    }
+
+});
+
+// USER LOGOUT ROUTE
+app.post('/logout', (req, res) => {
+
+    req.session.destroy((err) => {
+
+        if (err) {
+            console.error('Logout error:', err);
+            return res.status(500).send('Unable to log out.');
+        }
+
+        res.clearCookie('connect.sid');
+
+        res.send(`
+            <h1>Logout Successful!</h1>
+            <p>You have been safely logged out.</p>
+            <a href="/login.html">Login Again</a>
+        `);
+
+    });
+
+});
+
+// MIDDLEWARE TO CHECK IF USER IS LOGGED IN
+function requireLogin(req, res, next) {
+
+    if (req.session && req.session.userId) {
+        return next();
+    }
+
+    return res.status(401).send(`
+        <h1>Access Denied</h1>
+        <p>You must log in to access this page.</p>
+        <a href="/login.html">Go to Login</a>
+    `);
+
+}
+
+// PROTECTED DASHBOARD ROUTE
+app.get('/dashboard', requireLogin, (req, res) => {
+
+    res.send(`
+        <h1>Welcome to your Dashboard!</h1>
+        <p>Hello, ${req.session.username}!</p>
+
+        <form action="/logout" method="POST">
+            <button type="submit">Logout</button>
+        </form>
+    `);
+
+});
+
+// Start server
+app.listen(PORT, () => {
+    console.log(`Server running at http://localhost:${PORT}`);
+});

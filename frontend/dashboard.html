@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Secure Blog</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f2f2f2;
+            margin: 0;
+        }
+
+        header {
+            background-color: #333;
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        main {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .dashboard-card {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        button {
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #b02a37;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h2>Secure Blog</h2>
+
+        <button id="logoutButton">Logout</button>
+    </header>
+
+    <main>
+        <div class="dashboard-card">
+
+            <h1>Welcome to your Dashboard!</h1>
+
+            <p id="welcomeMessage">Loading your account...</p>
+
+            <h3>Your Account</h3>
+
+            <p>You are successfully logged in.</p>
+
+            <p>Welcome to the Secure Blog application.</p>
+
+        </div>
+    </main>
+
+    <script>
+
+        // Check whether the user has an active session
+        async function checkSession() {
+
+            try {
+
+                const response = await fetch('/check-session');
+
+                if (!response.ok) {
+                    window.location.href = '/login.html';
+                    return;
+                }
+
+                const user = await response.json();
+
+                document.getElementById('welcomeMessage').textContent =
+                    'Welcome back, ' + user.username + '!';
+
+            } catch (error) {
+
+                window.location.href = '/login.html';
+
+            }
+
+        }
+
+        // Logout button
+        document.getElementById('logoutButton').addEventListener('click', async function() {
+
+            const response = await fetch('/logout', {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                window.location.href = '/login.html';
+            } else {
+                alert('Unable to log out. Please try again.');
+            }
+
+        });
+
+        checkSession();
+
+    </script>
+
+</body>
+</html>
