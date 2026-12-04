@@ -158,21 +158,24 @@ app.post('/login', async (req, res) => {
     // Clean username/email input
     const loginInput = username.trim();
 
+    //SQL injection attack input = ' OR '1'='1' --
+
     // Find user by username OR email
-    db.get(
-        `SELECT user_id, username, email, password_hash
-         FROM Users
-         WHERE username = ? COLLATE NOCASE
-         OR email = ? COLLATE NOCASE`,
-        [loginInput, loginInput],
-        async (err, user) => {
+            const sql = `SELECT user_id, username, email, password_hash
+             FROM Users
+             WHERE username = '${loginInput}' COLLATE NOCASE
+             OR email = '${loginInput}' COLLATE NOCASE`;
+
+            db.get(sql, [], async (err, user) => {
 
             if (err) {
-                console.error(err.message);
-                return res.status(500).send('Login failed.');
+                 console.error(err.message);
+                 return res.status(500).send('Login failed.');
             }
 
             // Check whether user exists
+            console.log('SQL query:', sql);
+            console.log('Database returned user:', user ? user.username : 'No user found');
             if (!user) {
                 return res.status(401).send('Invalid username/email or password.');
             }
