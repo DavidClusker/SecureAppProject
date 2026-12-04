@@ -211,7 +211,7 @@ app.post('/login', async (req, res) => {
                      return res.status(500).send('Unable to create login session.');
                     }
 
-                    res.redirect('/dashboard.html');
+                    res.redirect('/dashboard');
 
                 });
 

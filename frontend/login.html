@@ -116,15 +116,25 @@
                 })
             });
 
-            // Get server response
-            const result = await response.text();
+            // Check whether login was successful
+                if (response.ok) {
 
-            // Display response
-            message.textContent = response.ok
-                ? 'Login successful!'
-                : result;
+                    message.textContent = 'Login successful!';
+                    message.style.color = 'green';
 
-            message.style.color = response.ok ? 'green' : 'red';
+                        // Automatically navigate to the dashboard
+                        window.location.href = '/dashboard';
+
+                } else {
+
+                         // Display login error
+                        const result = await response.text();
+
+                            message.textContent = result;
+                             message.style.color = 'red';
+
+                        }
+                        
 
         } catch (error) {
 
