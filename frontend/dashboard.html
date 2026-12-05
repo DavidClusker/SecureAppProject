@@ -46,6 +46,45 @@
         button:hover {
             background-color: #b02a37;
         }
+
+        input[type="text"] {
+            padding: 10px;
+            width: 65%;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        .search-button {
+            background-color: #007bff;
+        }
+
+        .search-button:hover {
+            background-color: #0056b3;
+        }
+
+        hr {
+            margin: 25px 0;
+            border: 0;
+            border-top: 1px solid #ddd;
+        }
+
+
+        textarea {
+            width: 65%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-family: Arial, sans-serif;
+            resize: vertical;
+        }
+
+        .create-button {
+            background-color: #28a745;
+        }
+
+        .create-button:hover {
+            background-color: #218838;
+        }
     </style>
 </head>
 
@@ -69,6 +108,52 @@
             <p>You are successfully logged in.</p>
 
             <p>Welcome to the Secure Blog application.</p>
+            <hr>
+
+            <h3>Create a Blog Post</h3>
+
+            <form action="/create-post" method="POST">
+
+                <label for="title">Post Title:</label>
+                <br>
+
+                <input type="text" id="title" name="title" required>
+
+                <br><br>
+
+                <label for="content">Post Content:</label>
+                <br>
+
+                <textarea id="content" name="content" rows="5" required></textarea>
+
+                <br><br>
+
+                <button type="submit" class="create-button">
+                    Create Post
+                </button>
+
+            </form>
+
+            <hr>
+
+            <h3>Search Blog Posts</h3>
+
+                <form action="/search" method="GET">
+
+                      <input
+                          type="text"
+                             name="q"
+                             placeholder="Search blog posts..."
+                             required
+                             >
+                                
+
+                    <button type="submit" class="search-button">
+                         Search
+                    </button>
+
+                </form>
+
 
         </div>
     </main>

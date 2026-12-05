@@ -231,12 +231,18 @@ app.post('/login', async (req, res) => {
 app.get('/check-session', (req, res) => {
 
     if (req.session.userId) {
-        res.send(`
-            <h1>Session Active</h1>
-            <p>Logged in as: ${req.session.username}</p>
-        `);
+
+        res.json({
+            userId: req.session.userId,
+            username: req.session.username
+        });
+
     } else {
-        res.status(401).send('You are not logged in.');
+
+        res.status(401).json({
+            message: 'You are not logged in.'
+        });
+
     }
 
 });
@@ -281,14 +287,93 @@ function requireLogin(req, res, next) {
 // PROTECTED DASHBOARD ROUTE
 app.get('/dashboard', requireLogin, (req, res) => {
 
-    res.send(`
-        <h1>Welcome to your Dashboard!</h1>
-        <p>Hello, ${req.session.username}!</p>
+    res.sendFile(path.join(__dirname, 'frontend', 'dashboard.html'));
 
-        <form action="/logout" method="POST">
-            <button type="submit">Logout</button>
-        </form>
-    `);
+});
+
+// SEARCH RESULTS PAGE
+app.get('/search', requireLogin, (req, res) => {
+
+    res.sendFile(
+        path.join(__dirname, 'frontend', 'search.html')
+    );
+
+});
+
+// BLOG POST SEARCH ROUTE
+app.get('/api/search', requireLogin, (req, res) => {
+
+    const searchTerm = req.query.q;
+
+    if (typeof searchTerm !== 'string' || !searchTerm.trim()) {
+        return res.status(400).send('Please enter a search term.');
+    }
+
+    const sql = `
+        SELECT post_id, title, content
+        FROM Posts
+        WHERE title LIKE ?
+        OR content LIKE ?
+    `;
+
+    const searchPattern = '%' + searchTerm.trim() + '%';
+
+    db.all(sql, [searchPattern, searchPattern], (err, posts) => {
+
+        if (err) {
+            console.error('Search database error:', err.message);
+            return res.status(500).send('Unable to search blog posts.');
+        }
+
+        res.json({
+            search: searchTerm,
+            results: posts
+        });
+
+    });
+
+});
+
+// CREATE BLOG POST ROUTE
+app.post('/create-post', requireLogin, (req, res) => {
+
+    const { title, content } = req.body;
+
+    const userId = req.session.userId;
+
+    // Check that both fields have been entered
+    if (
+        typeof title !== 'string' ||
+        typeof content !== 'string' ||
+        !title.trim() ||
+        !content.trim()
+    ) {
+        return res.status(400).send(
+            'Title and content are required.'
+        );
+    }
+
+    // Insert the new post into the database
+    const sql = `
+        INSERT INTO Posts (user_id, title, content)
+        VALUES (?, ?, ?)
+    `;
+
+    db.run(sql, [userId, title.trim(), content.trim()], (err) => {
+
+        if (err) {
+            console.error('Create post error:', err.message);
+
+            return res.status(500).send(
+                'Unable to create blog post.'
+            );
+        }
+
+        console.log('Blog post created successfully.');
+
+        res.redirect('/dashboard');
+
+    });
 
 });
 
