@@ -287,12 +287,20 @@ app.get('/dashboard', requireLogin, (req, res) => {
     res.sendFile(path.join(__dirname, 'frontend', 'dashboard.html'));
 
 });
-
+// HTML output encoding function to prevent XSS
+function escapeHTML(input) {
+    return String(input)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#x27;');
+}
 // SEARCH RESULTS PAGE
 // INSECURE - REFLECTED XSS
 app.get('/search', requireLogin, (req, res) => {
-
-    const searchTerm = req.query.q || '';
+    // SECURE - Reflected XSS mitigation using output encoding
+    const searchTerm = escapeHTML(req.query.q || '');
 
     res.send(`
         <!DOCTYPE html>

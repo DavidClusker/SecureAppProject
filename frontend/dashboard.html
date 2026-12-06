@@ -279,8 +279,8 @@
 
                                     const comment = document.createElement('p');
                                     comment.className = 'comment';
-                                    //// Intentionally vulnerable - stored XSS demonstration
-                                    comment.innerHTML =
+                                    //// Intentionally vulnerable - stored XSS demonstration now changed 
+                                    comment.textContent =
                                         post.username + ': ' + post.comment;
 
                                     displayedPosts[post.post_id].appendChild(comment);
