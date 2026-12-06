@@ -292,11 +292,26 @@ app.get('/dashboard', requireLogin, (req, res) => {
 });
 
 // SEARCH RESULTS PAGE
+// INSECURE - REFLECTED XSS
 app.get('/search', requireLogin, (req, res) => {
 
-    res.sendFile(
-        path.join(__dirname, 'frontend', 'search.html')
-    );
+    const searchTerm = req.query.q || '';
+
+    res.send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Search Results</title>
+        </head>
+        <body>
+            <h1>Search Results</h1>
+
+            <p>Search results for: ${searchTerm}</p>
+
+            <a href="/dashboard">Back to Dashboard</a>
+        </body>
+        </html>
+    `);
 
 });
 
@@ -375,6 +390,55 @@ app.post('/create-post', requireLogin, (req, res) => {
 
     });
 
+});
+
+// RETRIEVE BLOG POSTS AND COMMENTS
+app.get('/api/posts', requireLogin, (req, res) => {
+
+    const sql = `
+        SELECT Posts.post_id, Posts.title, Posts.content,
+               Comments.content AS comment,
+               Users.username
+        FROM Posts
+        LEFT JOIN Comments
+        ON Posts.post_id = Comments.post_id
+        LEFT JOIN Users
+        ON Comments.user_id = Users.user_id
+    `;
+
+    db.all(sql, [], (err, posts) => {
+
+        if (err) {
+            return res.status(500).send('Database error');
+        }
+
+        res.json(posts);
+    });
+});
+
+// SUBMIT COMMENT
+app.post('/add-comment', requireLogin, (req, res) => {
+
+    const { post_id, content } = req.body;
+    const userId = req.session.userId;
+
+    if (!post_id || typeof content !== 'string' || !content.trim()) {
+        return res.status(400).send('Comment is required');
+    }
+
+    const sql = `
+        INSERT INTO Comments (post_id, user_id, content)
+        VALUES (?, ?, ?)
+    `;
+
+    db.run(sql, [post_id, userId, content.trim()], (err) => {
+
+        if (err) {
+            return res.status(500).send('Unable to add comment');
+        }
+
+        res.redirect('/dashboard');
+    });
 });
 
 // Start server

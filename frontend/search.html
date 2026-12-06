@@ -56,9 +56,12 @@
 
             const results =
                 document.getElementById('results');
-
-            searchMessage.textContent =
-                'Search results for: ' + searchTerm;
+            //Commneting out these lines to demo client-side Html rendering 
+            //searchMessage.textContent =
+               // 'Search results for: ' + searchTerm;
+              // DOM HTML rendering demonstration
+            searchMessage.innerHTML =
+            'Search results for: ' + searchTerm;
 
             try {
 
@@ -68,7 +71,7 @@
                 );
 
                 if (!response.ok) {
-                    results.textContent = 'Unable to load results.';
+                    results.innerHTML = 'Unable to load results.';
                     return;
                 }
 
@@ -76,7 +79,7 @@
 
                 if (data.results.length === 0) {
 
-                    results.textContent = 'No matching posts found.';
+                    results.innerHTML = 'No matching posts found.';
                     return;
 
                 }
@@ -103,7 +106,7 @@
 
             } catch (error) {
 
-                results.textContent = 'An error occurred.';
+                results.innerHTML = 'An error occurred.';
 
             }
 

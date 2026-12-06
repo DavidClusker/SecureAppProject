@@ -85,6 +85,18 @@
         .create-button:hover {
             background-color: #218838;
         }
+        .post {
+            border: 1px solid #ccc;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        .comment {
+            background-color: #f2f2f2;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
     </style>
 </head>
 
@@ -138,21 +150,26 @@
 
             <h3>Search Blog Posts</h3>
 
-                <form action="/search" method="GET">
+            <form action="/search" method="GET">
 
-                      <input
-                          type="text"
-                             name="q"
-                             placeholder="Search blog posts..."
-                             required
-                             >
-                                
+                <input
+                    type="text"
+                    name="q"
+                    placeholder="Search blog posts..."
+                    required
+                >
 
-                    <button type="submit" class="search-button">
-                         Search
-                    </button>
+                <button type="submit" class="search-button">
+                    Search
+                </button>
 
-                </form>
+            </form>
+
+            <hr>
+
+            <h3>Blog Posts</h3>
+
+            <div id="blogPosts"></div>
 
 
         </div>
@@ -199,8 +216,81 @@
             }
 
         });
+        // LOAD BLOG POSTS AND COMMENTS
+            async function loadPosts() {
 
-        checkSession();
+                const response = await fetch('/api/posts');
+                if (!response.ok) return;
+
+                const posts = await response.json();
+
+                const blogPosts = document.getElementById('blogPosts');
+
+                const displayedPosts = {};
+
+                posts.forEach(post => {
+
+                    // Create the blog post once
+                    if (!displayedPosts[post.post_id]) {
+
+                        const container = document.createElement('div');
+                        container.className = 'post';
+
+                        const title = document.createElement('h2');
+                        title.textContent = post.title;
+                        //delebritley remove the .textContent.
+                        const content = document.createElement('p');
+                        content.textContent = post.content;
+
+                        const comments = document.createElement('div');
+
+                        container.appendChild(title);
+                        container.appendChild(content);
+                        container.appendChild(comments);
+
+                        // Comment submission form
+                        const form = document.createElement('form');
+                        form.action = '/add-comment';
+                        form.method = 'POST';
+
+                        form.innerHTML = `
+                            <input type="hidden" name="post_id"
+                                value="${Number(post.post_id)}">
+
+                            <textarea name="content"
+                                placeholder="Leave a comment..."
+                                required></textarea>
+
+                            <br><br>
+
+                            <button type="submit" class="create-button">
+                                Submit Comment
+                            </button>
+                        `;
+
+                        container.appendChild(form);
+                        blogPosts.appendChild(container);
+
+                        displayedPosts[post.post_id] = comments;
+                    }
+
+                        // Display existing comments
+                        if (post.comment !== null) {
+
+                                    const comment = document.createElement('p');
+                                    comment.className = 'comment';
+                                    //// Intentionally vulnerable - stored XSS demonstration
+                                    comment.innerHTML =
+                                        post.username + ': ' + post.comment;
+
+                                    displayedPosts[post.post_id].appendChild(comment);
+                                }
+                            });
+                        }
+
+                    checkSession();
+                    loadPosts();
+
 
     </script>
 
