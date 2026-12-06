@@ -161,17 +161,14 @@ app.post('/login', async (req, res) => {
     //SQL injection attack input = ' OR '1'='1' --
 
     // Find user by username OR email
-            const sql = `SELECT user_id, username, email, password_hash
-             FROM Users
-             WHERE username = '${loginInput}' COLLATE NOCASE
-             OR email = '${loginInput}' COLLATE NOCASE`;
+            const sql = `
+                SELECT user_id, username, email, password_hash
+                FROM Users
+                WHERE username = ? COLLATE NOCASE
+                OR email = ? COLLATE NOCASE
+            `;
 
-            db.get(sql, [], async (err, user) => {
-
-            if (err) {
-                 console.error(err.message);
-                 return res.status(500).send('Login failed.');
-            }
+            db.get(sql, [loginInput, loginInput], async (err, user) => {
 
             // Check whether user exists
             console.log('SQL query:', sql);
