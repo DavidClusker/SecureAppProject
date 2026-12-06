@@ -51,6 +51,7 @@ app.get('/', (req, res) => {
 });
 
 // Test database route
+/*
 app.get('/test-db', (req, res) => {
     db.all(
         "SELECT name FROM sqlite_master WHERE type='table'",
@@ -64,6 +65,7 @@ app.get('/test-db', (req, res) => {
         }
     );
 });
+*/
 
 const bcrypt = require('bcrypt');
 
