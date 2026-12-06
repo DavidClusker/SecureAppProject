@@ -4,6 +4,7 @@ const express = require('express');
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const session = require('express-session');
+const crypto = require('crypto');
 
 // Create Express application
 const app = express();
@@ -15,16 +16,16 @@ const PORT = 3000;
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
-// Configure session management
+// SECURE - Session management
 app.use(session({
-    secret: process.env.SESSION_SECRET || 'temporary-development-secret-change-this',
+    secret: crypto.randomBytes(32).toString('hex'),
     resave: false,
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
         secure: false,
-        sameSite: 'lax',
-        maxAge: 30 * 60 * 1000
+        sameSite: 'strict',
+        maxAge: 1000 * 60 * 30
     }
 }));
 
@@ -173,8 +174,8 @@ app.post('/login', async (req, res) => {
             db.get(sql, [loginInput, loginInput], async (err, user) => {
 
             // Check whether user exists
-            console.log('SQL query:', sql);
-            console.log('Database returned user:', user ? user.username : 'No user found');
+            //console.log('SQL query:', sql);
+           // console.log('Database returned user:', user ? user.username : 'No user found');
             if (!user) {
                 return res.status(401).send('Invalid username/email or password.');
             }
@@ -202,7 +203,7 @@ app.post('/login', async (req, res) => {
                     [user.user_id, 'LOGIN', 'Successful login']
                 );
 
-                // Create user session
+               /* // Create user session
                 req.session.userId = user.user_id;
                 req.session.username = user.username;
 
@@ -215,6 +216,27 @@ app.post('/login', async (req, res) => {
 
                     res.redirect('/dashboard');
 
+                });*/
+                // SECURE - Regenerate session after authentication
+                req.session.regenerate((err) => {
+
+                    if (err) {
+                        return res.status(500).send(
+                            'Unable to regenerate session.');
+                    }
+
+                    req.session.userId = user.user_id;
+                    req.session.username = user.username;
+
+                    req.session.save((err) => {
+
+                        if (err) {
+                            return res.status(500).send(
+                                'Unable to create login session.');
+                        }
+
+                        res.redirect('/dashboard');
+                    });
                 });
 
             } catch (error) {
