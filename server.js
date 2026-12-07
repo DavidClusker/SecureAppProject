@@ -5,9 +5,17 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const session = require('express-session');
 const crypto = require('crypto');
+const helmet = require('helmet');
 
 // Create Express application
 const app = express();
+
+// SECURE - HTTP security headers
+app.use(helmet({
+    contentSecurityPolicy: false,
+    strictTransportSecurity: false,
+    xFrameOptions: { action: 'deny' }
+}));
 
 // Set the server port
 const PORT = 3000;
