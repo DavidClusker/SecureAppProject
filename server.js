@@ -235,6 +235,8 @@ app.post('/login', async (req, res) => {
 
                     req.session.userId = user.user_id;
                     req.session.username = user.username;
+                    // SECURE - Generate CSRF token
+                    req.session.csrfToken = crypto.randomBytes(32).toString('hex');
 
                     req.session.save((err) => {
 
@@ -261,9 +263,12 @@ app.get('/check-session', (req, res) => {
 
     if (req.session.userId) {
 
+        res.set('Cache-Control', 'no-store');
+
         res.json({
             userId: req.session.userId,
-            username: req.session.username
+            username: req.session.username,
+             csrfToken: req.session.csrfToken
         });
 
     } else {
@@ -277,7 +282,7 @@ app.get('/check-session', (req, res) => {
 });
 
 // USER LOGOUT ROUTE
-app.post('/logout', (req, res) => {
+app.post('/logout',verifyCsrfToken, (req, res) => {
 
     req.session.destroy((err) => {
 
@@ -311,6 +316,21 @@ function requireLogin(req, res, next) {
         <a href="/login.html">Go to Login</a>
     `);
 
+}
+
+// SECURE - Validate CSRF token
+function verifyCsrfToken(req, res, next) {
+
+    const token = req.body?.csrfToken ||
+                  req.headers['x-csrf-token'];
+
+    if (!req.session.csrfToken ||
+        token !== req.session.csrfToken) {
+
+        return res.status(403).send('Invalid CSRF token');
+    }
+
+    next();
 }
 
 // PROTECTED DASHBOARD ROUTE
@@ -387,7 +407,7 @@ app.get('/api/search', requireLogin, (req, res) => {
 });
 
 // CREATE BLOG POST ROUTE
-app.post('/create-post', requireLogin, (req, res) => {
+app.post('/create-post', requireLogin,verifyCsrfToken, (req, res) => {
 
     const { title, content } = req.body;
 
@@ -454,7 +474,7 @@ app.get('/api/posts', requireLogin, (req, res) => {
 });
 
 // SUBMIT COMMENT
-app.post('/add-comment', requireLogin, (req, res) => {
+app.post('/add-comment', requireLogin,verifyCsrfToken, (req, res) => {
 
     const { post_id, content } = req.body;
     const userId = req.session.userId;

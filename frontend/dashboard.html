@@ -125,6 +125,9 @@
             <h3>Create a Blog Post</h3>
 
             <form action="/create-post" method="POST">
+                <!-- SECURE - CSRF token -->
+                <input type="hidden" name="csrfToken"
+                     id="postCsrfToken">
 
                 <label for="title">Post Title:</label>
                 <br>
@@ -176,6 +179,8 @@
     </main>
 
     <script>
+         // SECURE - Store CSRF token
+        let csrfToken = '';
 
         // Check whether the user has an active session
         async function checkSession() {
@@ -190,6 +195,10 @@
                 }
 
                 const user = await response.json();
+
+                // SECURE - Retrieve CSRF token
+                csrfToken = user.csrfToken;
+                document.getElementById('postCsrfToken').value = csrfToken;
 
                 document.getElementById('welcomeMessage').textContent =
                     'Welcome back, ' + user.username + '!';
@@ -206,7 +215,10 @@
         document.getElementById('logoutButton').addEventListener('click', async function() {
 
             const response = await fetch('/logout', {
-                method: 'POST'
+                method: 'POST',                 
+                headers: {
+                    'X-CSRF-Token': csrfToken
+                }
             });
 
             if (response.ok) {
@@ -238,7 +250,7 @@
 
                         const title = document.createElement('h2');
                         title.textContent = post.title;
-                        //delebritley remove the .textContent.
+                        //delebritley remove the .textContent for testing purposes at the time
                         const content = document.createElement('p');
                         content.textContent = post.content;
 
@@ -267,6 +279,13 @@
                                 Submit Comment
                             </button>
                         `;
+                        // SECURE - Include CSRF token
+                        const tokenInput = document.createElement('input');
+                        tokenInput.type = 'hidden';
+                        tokenInput.name = 'csrfToken';
+                        tokenInput.value = csrfToken;
+
+                        form.appendChild(tokenInput);
 
                         container.appendChild(form);
                         blogPosts.appendChild(container);
@@ -288,9 +307,12 @@
                             });
                         }
 
-                    checkSession();
-                    loadPosts();
-
+                    // Load session and CSRF token before blog posts
+                    checkSession().then(() => {
+                        if (csrfToken) {
+                            loadPosts();
+                        }
+                    });
 
     </script>
 
