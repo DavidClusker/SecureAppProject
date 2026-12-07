@@ -54,6 +54,28 @@ const db = new sqlite3.Database(dbPath, (err) => {
 // Enable foreign key relationships
 db.run('PRAGMA foreign_keys = ON');
 
+// SECURE - Logging and monitoring
+function logSecurityEvent(userId, eventType, details, severity) {
+
+    const timestamp = new Date().toISOString();
+
+    // Real-time monitoring
+    console.log(`[${timestamp}] [${severity}] ${eventType}: ${details}`);
+
+    // Store security event in database
+    db.run(
+        `INSERT INTO SecurityLogs
+         (user_id, event_type, details)
+         VALUES (?, ?, ?)`,
+        [userId, eventType, severity + ': ' + details],
+        (err) => {
+            if (err) {
+                console.error('Security logging failed:', err.message);
+            }
+        }
+    );
+}
+
 // Homepage route/register page
 app.get('/', (req, res) => {
     res.redirect('/register.html');
@@ -134,11 +156,11 @@ app.post('/register', async (req, res) => {
                 }
 
                 // Record successful registration in SecurityLogs
-                db.run(
-                    `INSERT INTO SecurityLogs
-                     (user_id, event_type, details)
-                     VALUES (?, ?, ?)`,
-                    [this.lastID, 'REGISTRATION', 'New user registered']
+                logSecurityEvent(
+                        this.lastID,
+                        'REGISTRATION',
+                        'New user registered',
+                        'INFO'
                 );
 
                 res.send(`
@@ -185,7 +207,16 @@ app.post('/login', async (req, res) => {
             //console.log('SQL query:', sql);
            // console.log('Database returned user:', user ? user.username : 'No user found');
             if (!user) {
-                return res.status(401).send('Invalid username/email or password.');
+                logSecurityEvent(
+                    null,
+                    'LOGIN_FAILED',
+                    'Invalid login attempt',
+                    'WARNING'
+                );
+
+                return res.status(401).send(
+                    'Invalid username/email or password.'
+                );
             }
 
             try {
@@ -198,18 +229,27 @@ app.post('/login', async (req, res) => {
 
                 // Reject incorrect password
                 if (!passwordMatch) {
+
+                    logSecurityEvent(
+                        user.user_id,
+                        'LOGIN_FAILED',
+                        'Invalid login attempt',
+                        'WARNING'
+                    );
+
                     return res.status(401).send(
                         'Invalid username/email or password.'
                     );
                 }
 
-                // Record successful login
+               /* // Record successful login
                 db.run(
                     `INSERT INTO SecurityLogs
                      (user_id, event_type, details)
                      VALUES (?, ?, ?)`,
                     [user.user_id, 'LOGIN', 'Successful login']
                 );
+                */
 
                /* // Create user session
                 req.session.userId = user.user_id;
@@ -244,6 +284,14 @@ app.post('/login', async (req, res) => {
                             return res.status(500).send(
                                 'Unable to create login session.');
                         }
+
+                        // SECURE - Record successful login
+                            logSecurityEvent(
+                                user.user_id,
+                                'LOGIN',
+                                'Successful login',
+                                'INFO'
+                            );
 
                         res.redirect('/dashboard');
                     });
@@ -283,6 +331,7 @@ app.get('/check-session', (req, res) => {
 
 // USER LOGOUT ROUTE
 app.post('/logout',verifyCsrfToken, (req, res) => {
+    const userId = req.session.userId;
 
     req.session.destroy((err) => {
 
@@ -290,6 +339,13 @@ app.post('/logout',verifyCsrfToken, (req, res) => {
             console.error('Logout error:', err);
             return res.status(500).send('Unable to log out.');
         }
+
+        logSecurityEvent(
+            userId,
+            'LOGOUT',
+            'Successful logout',
+            'INFO'
+        );
 
         res.clearCookie('connect.sid');
 
@@ -310,6 +366,14 @@ function requireLogin(req, res, next) {
         return next();
     }
 
+     // SECURE - Record unauthorised access
+    logSecurityEvent(
+        null,
+        'ACCESS_DENIED',
+        'Unauthorised access to protected route',
+        'WARNING'
+    );
+
     return res.status(401).send(`
         <h1>Access Denied</h1>
         <p>You must log in to access this page.</p>
@@ -326,6 +390,13 @@ function verifyCsrfToken(req, res, next) {
 
     if (!req.session.csrfToken ||
         token !== req.session.csrfToken) {
+
+            logSecurityEvent(
+                req.session.userId,
+                'CSRF_FAILED',
+                'Invalid or missing CSRF token',
+                'WARNING'
+            );
 
         return res.status(403).send('Invalid CSRF token');
     }
